@@ -1,1 +1,119 @@
 
+name: Build TWRP (vendor_boot)
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_branch:
+        description: "TWRP minimal manifest branch"
+        default: "twrp-14.1"
+        required: true
+      device_repo:
+        description: "Device tree repo URL"
+        default: "https://github.com/YOUR_USER/twrp_device_realme_RMX3830"
+        required: true
+      device_branch:
+        description: "Device tree branch"
+        default: "main"
+        required: true
+      codename:
+        description: "Device codename"
+        default: "RMX3830"
+        required: true
+      vendor:
+        description: "Vendor folder name"
+        default: "realme"
+        required: true
+      target:
+        description: "Build target"
+        type: choice
+        default: "vendorbootimage"
+        options:
+          - vendorbootimage
+          - recoveryimage
+          - bootimage
+      make_release:
+        description: "Publish a GitHub release"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Free up disk space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 4096
+          swap-size-mb: 8192
+          remove-dotnet: "true"
+          remove-android: "true"
+          remove-haskell: "true"
+          remove-codeql: "true"
+          remove-docker-images: "true"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-core gnupg flex bison build-essential zip curl \
+            zlib1g-dev gcc-multilib g++-multilib libc6-dev-i386 libncurses5 lib32ncurses-dev \
+            x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc \
+            unzip fontconfig python3 python-is-python3 bc lz4 cpio rsync libssl-dev
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Git identity
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+
+      - name: Sync TWRP source
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/twrp" && cd "$GITHUB_WORKSPACE/twrp"
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b "${{ inputs.manifest_branch }}"
+          repo sync -c -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
+
+      - name: Clone device tree
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp"
+          git clone --depth=1 -b "${{ inputs.device_branch }}" "${{ inputs.device_repo }}" \
+            "device/${{ inputs.vendor }}/${{ inputs.codename }}"
+          test -f "device/${{ inputs.vendor }}/${{ inputs.codename }}/prebuilt/kernel" \
+            || { echo "::error::prebuilt/kernel is missing in the device tree (take it from stock boot.img)"; exit 1; }
+
+      - name: Build
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL=C
+          source build/envsetup.sh
+          lunch twrp_${{ inputs.codename }}-eng
+          mka -j"$(nproc)" ${{ inputs.target }}
+
+      - name: Collect output
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp/out/target/product/${{ inputs.codename }}"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp -v vendor_boot.img recovery.img boot.img "$GITHUB_WORKSPACE/artifacts/" 2>/dev/null || true
+          ls -lh "$GITHUB_WORKSPACE/artifacts"
+          test -n "$(ls -A "$GITHUB_WORKSPACE/artifacts")"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-${{ inputs.codename }}-${{ inputs.manifest_branch }}
+          path: artifacts/*.img
+          if-no-files-found: error
+
+      - name: Release
+        if: ${{ inputs.make_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: twrp-${{ inputs.codename }}-${{ github.run_number }}
+          name: TWRP ${{ inputs.codename }} #${{ github.run_number }}
+          files: artifacts/*.img
