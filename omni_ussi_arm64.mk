@@ -16,7 +16,7 @@ $(call inherit-product, vendor/omni/config/common.mk)
 $(call inherit-product, device/realme/ussi_arm64/device.mk)
 
 PRODUCT_DEVICE := ussi_arm64
-PRODUCT_NAME := omni_ussi_arm64
+PRODUCT_NAME := twrp_ussi_arm64
 PRODUCT_BRAND := realme
 PRODUCT_MODEL := ussi_arm64_full
 PRODUCT_MANUFACTURER := realme
