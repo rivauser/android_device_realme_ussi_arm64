@@ -5,6 +5,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-add_lunch_combo omni_ussi_arm64-user
-add_lunch_combo omni_ussi_arm64-userdebug
-add_lunch_combo omni_ussi_arm64-eng
+add_lunch_combo twrp_ussi_arm64-user
+add_lunch_combo twrp_ussi_arm64-userdebug
+add_lunch_combo twrp_ussi_arm64-eng
