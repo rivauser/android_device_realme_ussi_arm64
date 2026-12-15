@@ -35,6 +35,7 @@
 /misc                emmc      /dev/block/by-name/misc              flags=display=misc
 # flashimg=1 makes these show up in Install > Install Image
 /boot                emmc      /dev/block/by-name/boot              flags=display=boot;slotselect;backup=1;flashimg=1
+/init_boot           emmc      /dev/block/by-name/init_boot         flags=display=init_boot;slotselect;backup=1;flashimg=1
 /vendor_boot         emmc      /dev/block/by-name/vendor_boot       flags=display=vendor_boot;slotselect;backup=1;flashimg=1
 
 /persist             emmc      /dev/block/by-name/persist           flags=display=persist;backup=1

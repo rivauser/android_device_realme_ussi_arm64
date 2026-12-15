@@ -21,6 +21,7 @@ AB_OTA_PARTITIONS += \
     vendor \
     system_dlkm \
     boot \
+    init_boot \
     vendor_boot \
     dtbo \
     product \
