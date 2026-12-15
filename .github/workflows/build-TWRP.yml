@@ -14,15 +14,15 @@ on:
       DEVICE_TREE_URL:
         description: 'DEVICE_TREE_URL'
         required: true
-        default: 'https://github.com/Kyros70/android_device_realme_RMX3830_recovery'
+        default: 'https://github.com/rivauser/android_device_realme_ussi_arm64'
       DEVICE_TREE_BRANCH:
-        description: 'DEVICE_TREE_BRANCH'
+        description: 'DEVICE_TREE_BRANCH (check your repo: main or master)'
         required: true
-        default: 'TWRP'
+        default: 'main'
       DEVICE_PATH:
-        description: 'DEVICE_PATH'
+        description: 'DEVICE_PATH (must match DEVICE_PATH in BoardConfig.mk)'
         required: true
-        default: 'device/realme/rmx3830'
+        default: 'device/realme/ussi_arm64'
       COMMON_TREE_URL:
         description: 'COMMON_TREE_URL (if no common tree, leave blank)'
         required: false
@@ -30,13 +30,13 @@ on:
         description: 'COMMON_PATH (if no common tree, leave blank)'
         required: false
       DEVICE_NAME:
-        description: 'DEVICE_NAME'
+        description: 'DEVICE_NAME (must match PRODUCT_DEVICE; names the out/target/product folder)'
         required: true
-        default: 'rmx3830'
+        default: 'ussi_arm64'
       MAKEFILE_NAME:
-        description: 'MAKEFILE_NAME'
+        description: 'MAKEFILE_NAME (the twrp_*.mk product name in your tree)'
         required: true
-        default: 'twrp_rmx3830'
+        default: 'twrp_ussi_arm64'
       BUILD_TARGET:
         description: 'BUILD_TARGET'
         required: true
@@ -59,7 +59,7 @@ jobs:
         echo "Device Path: ${{ github.event.inputs.DEVICE_PATH }}"
         echo "Device Name: ${{ github.event.inputs.DEVICE_NAME }}"
         echo "Makefile Name: ${{ github.event.inputs.MAKEFILE_NAME }}"
-        echo "Build Target: ${{ github.event.inputs.BUILD_TARGET }}.img"
+        echo "Build Target: ${{ github.event.inputs.BUILD_TARGET }}image"
         echo "::endgroup::"
 
     - name: Check Out
@@ -109,8 +109,9 @@ jobs:
         mkdir workspace
         cd workspace
         echo "workspace-folder=$(pwd)" >> $GITHUB_OUTPUT
-        git config --global user.name "Nico170420"
-        git config --global user.email "b170420nc@gmail.com"
+        # Maintainer identity used inside the build
+        git config --global user.name "Yuya"
+        git config --global user.email "rivauser@users.noreply.github.com"
         repo init --depth=1 -u ${{ github.event.inputs.MANIFEST_URL }} -b ${{ github.event.inputs.MANIFEST_BRANCH }}
       id: pwd
 
@@ -159,20 +160,29 @@ jobs:
         lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && make ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
+    - name: Collect outputs
+      run: |
+        OUT=out/target/product/${{ github.event.inputs.DEVICE_NAME }}
+        mkdir -p ../release
+        # vendorboot target produces vendor_boot.img (note the underscore)
+        cp "$OUT/vendor_boot.img" ../release/ || { echo "vendor_boot.img not found in $OUT"; ls -la "$OUT"; exit 1; }
+        # Optional extras: copied only if they exist
+        cp "$OUT/ramdisk-recovery.img" ../release/ 2>/dev/null || true
+        cp "$OUT/ramdisk.img" ../release/ 2>/dev/null || true
+        ls -la ../release
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
     - name: Upload to Release
       uses: softprops/action-gh-release@v2
       with:
-        files: |
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/${{ github.event.inputs.BUILD_TARGET }}.img
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*.zip
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*vendor*.img
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/*.img
-          workspace/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/vendor_boot.img
+        files: release/*
         name: ${{ github.event.inputs.DEVICE_NAME }}-${{ github.run_id }}
         tag_name: ${{ github.run_id }}
+        fail_on_unmatched_files: true
         body: |
+          Maintainer: Yuya
           Manifest: ${{ github.event.inputs.MANIFEST_BRANCH }}
           Device: ${{ github.event.inputs.DEVICE_NAME }}
-          Target: ${{ github.event.inputs.BUILD_TARGET }}.img
+          Target: ${{ github.event.inputs.BUILD_TARGET }}image (vendor_boot.img)
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
