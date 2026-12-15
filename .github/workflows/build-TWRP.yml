@@ -160,6 +160,19 @@ jobs:
         lunch ${{ github.event.inputs.MAKEFILE_NAME }}-eng && make clean && make ${{ github.event.inputs.BUILD_TARGET }}image -j$(nproc --all)
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
+    - name: Merge stock vendor ramdisk into vendor_boot
+      run: |
+        OUT=out/target/product/${{ github.event.inputs.DEVICE_NAME }}
+        DEV=${{ github.event.inputs.DEVICE_PATH }}
+        cp "$OUT/vendor_boot.img" "$OUT/vendor_boot_twrp_raw.img"
+        python3 "$DEV/tools/repack_vendor_boot.py" \
+          --stock-dir "$DEV/prebuilt/stock" \
+          --twrp "$OUT/vendor_boot_twrp_raw.img" \
+          --out "$OUT/vendor_boot.img" \
+          --partition-size 104857600 \
+          --avbtool external/avb/avbtool.py
+      working-directory: ${{ steps.pwd.outputs.workspace-folder }}
+
     - name: Collect outputs
       run: |
         OUT=out/target/product/${{ github.event.inputs.DEVICE_NAME }}
@@ -167,6 +180,7 @@ jobs:
         # vendorboot target produces vendor_boot.img (note the underscore)
         cp "$OUT/vendor_boot.img" ../release/ || { echo "vendor_boot.img not found in $OUT"; ls -la "$OUT"; exit 1; }
         # Optional extras: copied only if they exist
+        cp "$OUT/vendor_boot_twrp_raw.img" ../release/ 2>/dev/null || true
         cp "$OUT/ramdisk-recovery.img" ../release/ 2>/dev/null || true
         cp "$OUT/ramdisk.img" ../release/ 2>/dev/null || true
         ls -la ../release
