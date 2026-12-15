@@ -65,9 +65,8 @@
 /metadata            ext4      /dev/block/by-name/metadata          flags=display=metadata
 
 # --- Data ---
-# IMPORTANT: copy the fileencryption (and metadata_encryption / keydirectory, if present)
-# values from the /data line in stock vendor/etc/fstab.* . The value below is a guess.
-/data                f2fs      /dev/block/by-name/userdata          flags=display=data;fileencryption=aes-256-xts:aes-256-cts:v2
+# Values taken from the stock recovery.fstab inside the stock vendor ramdisk.
+/data                f2fs      /dev/block/by-name/userdata          flags=display=data;fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized;keydirectory=/metadata/vold/metadata_encryption
 
 # /cache removed: it caused "Failed to mount '/cache' (Invalid argument)".
 # If `ls /dev/block/by-name` shows a cache partition, re-add:
