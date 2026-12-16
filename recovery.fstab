@@ -16,18 +16,16 @@
 /vbmeta_system       emmc      /dev/block/by-name/vbmeta_system     flags=display=vbmeta_system;slotselect;flashimg=1
 /vbmeta_vendor       emmc      /dev/block/by-name/vbmeta_vendor     flags=display=vbmeta_vendor;slotselect;flashimg=1
 /dtbo                emmc      /dev/block/by-name/dtbo              flags=display=dtbo;slotselect;flashimg=1
+/dtb                 emmc      /dev/block/by-name/dtb               flags=display=dtb;slotselect;flashimg=1
 /ltedsp              emmc      /dev/block/by-name/l_ldsp            flags=display=ltedsp;slotselect
 /ltegdsp             emmc      /dev/block/by-name/l_gdsp            flags=display=ltegdsp;slotselect
 /lteagdsp            emmc      /dev/block/by-name/l_agdsp           flags=display=lteagdsp;slotselect
-/ltecdsp             emmc      /dev/block/by-name/l_cdsp            flags=display=ltecdsp;slotselect
 /ltemodem            emmc      /dev/block/by-name/l_modem           flags=display=ltemodem;slotselect
-/ltefixnv1           emmc      /dev/block/by-name/l_fixnv1          flags=display=ltefixnv1
-/ltefixnv2           emmc      /dev/block/by-name/l_fixnv2          flags=display=ltefixnv2
+/ltefixnv1           emmc      /dev/block/by-name/l_fixnv1          flags=display=ltefixnv1;slotselect
+/ltefixnv2           emmc      /dev/block/by-name/l_fixnv2          flags=display=ltefixnv2;slotselect
 /ltedeltanv          emmc      /dev/block/by-name/l_deltanv         flags=display=ltedeltanv;slotselect
 /lteruntimenv1       emmc      /dev/block/by-name/l_runtimenv1      flags=display=lteruntimenv1
 /lteruntimenv2       emmc      /dev/block/by-name/l_runtimenv2      flags=display=lteruntimenv2
-/wcnmodem            emmc      /dev/block/by-name/wcnmodem          flags=display=wcnmodem;slotselect
-/gnssmodem           emmc      /dev/block/by-name/gnssmodem         flags=display=gnssmodem;slotselect
 /pmsys               emmc      /dev/block/by-name/pm_sys            flags=display=pmsys;slotselect
 
 # --- Boot / BCB ---
