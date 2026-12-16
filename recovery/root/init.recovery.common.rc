@@ -39,7 +39,7 @@ on init
 
     mkdir /systeminfo 0777 system system
 
-    loglevel 7
+    loglevel 1
 
     chown system root /proc/mdbg/assert
     chown system root /proc/mdbg/wdtirq
