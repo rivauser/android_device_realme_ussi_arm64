@@ -132,7 +132,6 @@ TW_INCLUDE_FBE_METADATA_DECRYPT := true
 
 # TWRP configuration
 TW_THEME := portrait_hdpi
-TW_FRAMERATE := 60
 TW_Y_OFFSET := 43
 TW_H_OFFSET := -43
 TW_EXTRA_LANGUAGES := true
