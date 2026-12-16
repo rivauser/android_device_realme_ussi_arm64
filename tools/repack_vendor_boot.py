@@ -39,13 +39,27 @@ def parse(d):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument('--stock-dir', required=True)
-    a.add_argument('--twrp', required=True)
+    a.add_argument('--stock-dir')
+    a.add_argument('--twrp')
     a.add_argument('--out', required=True)
     a.add_argument('--partition-size', type=int, default=104857600)
     a.add_argument('--avbtool', default='')
     a.add_argument('--no-recovery', action='store_true')
+    a.add_argument('--extract-recovery-from', metavar='VENDOR_BOOT')
     x = a.parse_args()
+
+    if x.extract_recovery_from:
+        recs = [b for t, b in parse(open(x.extract_recovery_from, 'rb').read())
+                if t == TYPE_RECOVERY]
+        assert len(recs) == 1, 'expected exactly one recovery ramdisk fragment'
+        with open(x.out, 'wb') as f:
+            f.write(recs[0])
+        print('extracted recovery ramdisk:', len(recs[0]), 'bytes')
+        return
+
+    if not x.stock_dir or not x.twrp:
+        a.error('--stock-dir and --twrp are required unless extracting a recovery ramdisk')
+
     S = lambda n: open(os.path.join(x.stock_dir, n), 'rb').read()
     header, plat, dtb, bc = S('header.bin'), S('ramdisk_platform.lz4'), S('dtb.bin'), S('bootconfig.bin')
 

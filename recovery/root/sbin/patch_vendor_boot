@@ -1,0 +1,101 @@
+#!/sbin/sh
+
+set -eu
+umask 077
+
+if [ "$#" -ne 3 ] || [ "$1" != "--flash" ]; then
+    echo "Usage: patch_vendor_boot --flash <recovery-ramdisk.img> <backup-file>" >&2
+    exit 2
+fi
+
+ramdisk=$2
+backup=$3
+case "$ramdisk" in
+    /*) ;;
+    *) ramdisk="$PWD/$ramdisk" ;;
+esac
+case "$backup" in
+    /*) ;;
+    *) backup="$PWD/$backup" ;;
+esac
+
+if [ ! -f "$ramdisk" ] || [ ! -r "$ramdisk" ] || [ ! -s "$ramdisk" ]; then
+    echo "Recovery ramdisk is missing, unreadable, or empty: $ramdisk" >&2
+    exit 1
+fi
+
+slot_suffix=$(getprop ro.boot.slot_suffix)
+case "$slot_suffix" in
+    _a|_b) ;;
+    *)
+        echo "Cannot determine active slot (ro.boot.slot_suffix='$slot_suffix'); refusing to flash." >&2
+        exit 1
+        ;;
+esac
+
+partition="/dev/block/by-name/vendor_boot${slot_suffix}"
+if [ ! -b "$partition" ]; then
+    echo "Active vendor_boot partition does not exist: $partition" >&2
+    exit 1
+fi
+
+vbmeta="/dev/block/by-name/vbmeta${slot_suffix}"
+if [ ! -b "$vbmeta" ]; then
+    echo "Active vbmeta partition does not exist: $vbmeta; refusing to remove its vendor_boot hash footer." >&2
+    exit 1
+fi
+vbmeta_magic=$(dd if="$vbmeta" bs=1 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+vbmeta_flags=$(dd if="$vbmeta" bs=1 skip=120 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+if [ "$vbmeta_magic" != "41564230" ] || [ "$vbmeta_flags" != "00000003" ]; then
+    echo "This repacker requires AVB flags 3 (verification and hashtree disabled); refusing to flash." >&2
+    exit 1
+fi
+
+backup_dir=${backup%/*}
+if [ -z "$backup_dir" ] || [ ! -d "$backup_dir" ] || [ ! -w "$backup_dir" ]; then
+    echo "Backup directory must exist and be writable: $backup_dir" >&2
+    exit 1
+fi
+
+output="${backup}.patched"
+if [ -e "$backup" ] || [ -e "$output" ]; then
+    echo "Backup or output already exists; choose new paths without overwriting files." >&2
+    exit 1
+fi
+
+echo "Backing up active slot ${slot_suffix} vendor_boot to $backup"
+dd if="$partition" of="$backup" bs=4M
+if ! cmp -s "$partition" "$backup"; then
+    echo "Backup verification failed; vendor_boot was not modified." >&2
+    exit 1
+fi
+
+echo "Replacing the recovery ramdisk while preserving other vendor_boot data"
+/system/bin/vendor_boot_ramdisk_tool "$partition" "$ramdisk" "$output"
+if [ "$(wc -c < "$backup")" -ne "$(wc -c < "$output")" ]; then
+    echo "Patched image size does not match the partition backup; vendor_boot was not modified." >&2
+    exit 1
+fi
+
+echo "Flashing $partition"
+if ! dd if="$output" of="$partition" bs=4M; then
+    echo "Flash command failed; restoring the saved vendor_boot backup." >&2
+    if ! dd if="$backup" of="$partition" bs=4M; then
+        echo "Automatic restore failed; keep the backup at $backup for manual recovery." >&2
+        exit 1
+    fi
+    sync
+    exit 1
+fi
+sync
+if ! cmp -s "$partition" "$output"; then
+    echo "Flash verification failed; restoring the saved vendor_boot backup." >&2
+    if ! dd if="$backup" of="$partition" bs=4M; then
+        echo "Automatic restore failed; keep the backup at $backup for manual recovery." >&2
+        exit 1
+    fi
+    sync
+    exit 1
+fi
+
+echo "vendor_boot updated successfully. Backup: $backup"

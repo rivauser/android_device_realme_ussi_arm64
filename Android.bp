@@ -7,3 +7,11 @@
 
 soong_namespace {
 }
+
+cc_binary {
+    name: "vendor_boot_ramdisk_tool",
+    srcs: ["tools/vendor_boot_ramdisk.c"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    recovery: true,
+    static_executable: true,
+}
