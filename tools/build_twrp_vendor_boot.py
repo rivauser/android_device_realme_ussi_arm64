@@ -172,6 +172,8 @@ def main():
     a.add_argument('--out', required=True)
     a.add_argument('--partition-size', type=int, default=104857600)
     a.add_argument('--avbtool', default='')
+    a.add_argument('--identity', action='store_true',
+                   help='diagnostic: re-encode the stock ramdisk unchanged (no TWRP files)')
     x = a.parse_args()
     S = lambda n: open(os.path.join(x.stock_dir, n), 'rb').read()
     header, plat, dtb, table, bc = (S('header.bin'), S('ramdisk_platform.lz4'), S('dtb.bin'),
@@ -187,11 +189,15 @@ def main():
     stock, order = cpio_parse(decompress(plat))
     print('stock entries:', len(stock), ' twrp entries:', len(twrp))
 
-    tbin = twrp.get('system/bin/recovery')
-    assert tbin is not None and len(tbin.data) > 100000, 'TWRP recovery binary not found in build'
-    put(stock, order, 'system/bin/twrp_recovery', mk(0o100755, tbin.data, stock.get('system/bin/recovery')))
-    ref = stock['system/bin/recovery']
-    stock['system/bin/recovery'] = mk(0o100755, WRAPPER, ref)
+    if x.identity:
+        twrp = {}
+        print('IDENTITY mode: stock ramdisk only, nothing added')
+    else:
+        tbin = twrp.get('system/bin/recovery')
+        assert tbin is not None and len(tbin.data) > 100000, 'TWRP recovery binary not found in build'
+        put(stock, order, 'system/bin/twrp_recovery', mk(0o100755, tbin.data, stock.get('system/bin/recovery')))
+        ref = stock['system/bin/recovery']
+        stock['system/bin/recovery'] = mk(0o100755, WRAPPER, ref)
 
     nlib = 0
     for nm, e in sorted(twrp.items()):

@@ -163,6 +163,13 @@ jobs:
           --out "$OUT/vendor_boot.img" \
           --partition-size 104857600 \
           --avbtool external/avb/avbtool.py
+        python3 "$DEV/tools/build_twrp_vendor_boot.py" \
+          --stock-dir "$DEV/prebuilt/stock" \
+          --twrp "$OUT/vendor_boot_twrp_raw.img" \
+          --out "$OUT/vendor_boot_test_identity.img" \
+          --partition-size 104857600 \
+          --avbtool external/avb/avbtool.py \
+          --identity
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Collect outputs
@@ -173,6 +180,7 @@ jobs:
         cp "$OUT/vendor_boot.img" ../release/ || { echo "vendor_boot.img not found in $OUT"; ls -la "$OUT"; exit 1; }
         # Optional extras: copied only if they exist
         cp "$OUT/vendor_boot_twrp_raw.img" ../release/ 2>/dev/null || true
+        cp "$OUT/vendor_boot_test_identity.img" ../release/ 2>/dev/null || true
         cp "$OUT/ramdisk-recovery.img" ../release/ 2>/dev/null || true
         cp "$OUT/ramdisk.img" ../release/ 2>/dev/null || true
         ls -la ../release
