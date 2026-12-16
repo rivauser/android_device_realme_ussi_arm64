@@ -19,6 +19,41 @@ WRAPPER = (b'#!/system/bin/sh\n'
            b'exec /system/bin/twrp_recovery "$@"\n')
 
 
+# Bionic core. These MUST come from the stock (Android 15) ramdisk, because the stock
+# /system/bin/linker64 is kept and is tightly coupled to the libc it ships with. TWRP is built
+# from an older tree (12.1); putting its libc/libm/libdl in the private lib dir (first in
+# LD_LIBRARY_PATH) makes the Android 15 linker load a mismatched libc -> recovery crashes at start.
+BIONIC_LIBS = {'libc.so', 'libm.so', 'libdl.so', 'libdl_android.so', 'ld-android.so'}
+
+
+def elf_needed(data):
+    """Return DT_NEEDED names of an ELF64 little-endian file (empty list if not ELF64)."""
+    if data[:4] != b'\x7fELF' or data[4] != 2:
+        return []
+    phoff = struct.unpack_from('<Q', data, 0x20)[0]
+    phentsize, phnum = struct.unpack_from('<HH', data, 0x36)
+    loads, dyn = [], None
+    for i in range(phnum):
+        t, _, off, va, _, fsz, _, _ = struct.unpack_from('<IIQQQQQQ', data, phoff + i * phentsize)
+        if t == 1: loads.append((va, off, fsz))
+        elif t == 2: dyn = (off, fsz)
+    if dyn is None:
+        return []
+    def v2o(v):
+        for va, off, fsz in loads:
+            if va <= v < va + fsz: return off + v - va
+        return None
+    needed, strtab = [], None
+    for o in range(dyn[0], dyn[0] + dyn[1], 16):
+        tag, val = struct.unpack_from('<qQ', data, o)
+        if tag == 0: break
+        if tag == 1: needed.append(val)
+        elif tag == 5: strtab = v2o(val)
+    if strtab is None:
+        return []
+    return [data[strtab + n:data.index(b'\0', strtab + n)].decode() for n in needed]
+
+
 def up(x):
     return (x + PS - 1) // PS * PS
 
@@ -203,7 +238,10 @@ def main():
     for nm, e in sorted(twrp.items()):
         if e.mode & 0o170000 != 0o100000 and e.mode & 0o170000 != 0o120000 and not nm.startswith('twres'):
             continue
-        if nm.startswith('system/lib64/') and nm.endswith('.so') and nm.count('/') == 2:
+        if nm.startswith('system/lib64/') and nm.endswith('.so') and nm.count('/') == 2 \
+                and nm.split('/')[-1] in BIONIC_LIBS:
+            print('skipping TWRP bionic lib (stock one is used):', nm)
+        elif nm.startswith('system/lib64/') and nm.endswith('.so') and nm.count('/') == 2:
             put(stock, order, 'system/lib64/twrp/' + nm.split('/')[-1], e); nlib += 1
         elif nm.startswith('twres'):
             put(stock, order, nm, e)
@@ -213,6 +251,15 @@ def main():
                 and nm != 'system/bin/recovery' and e.mode & 0o170000 == 0o100000:
             put(stock, order, nm, e)
     print('added libs:', nlib, ' twres entries:', sum(1 for n in stock if n.startswith('twres')))
+
+    if not x.identity:
+        have = {n.split('/')[-1] for n in stock
+                if n.startswith(('system/lib64/', 'apex/')) and n.endswith('.so')}
+        for nm in sorted(n for n in stock if n.startswith('system/bin/twrp_recovery')):
+            miss = [l for l in elf_needed(stock[nm].data) if l not in have]
+            print('%s needs %d libs, missing: %s' % (nm, len(elf_needed(stock[nm].data)), miss or 'none'))
+            if miss:
+                print('WARNING: unresolved dependencies above will make recovery fail to start', file=sys.stderr)
 
     cpio = cpio_write(stock, order)
     comp = lz4_legacy_encode(cpio)
