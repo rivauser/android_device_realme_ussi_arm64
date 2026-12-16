@@ -16,7 +16,7 @@ on:
         required: true
         default: 'https://github.com/rivauser/android_device_realme_ussi_arm64'
       DEVICE_TREE_BRANCH:
-        description: 'DEVICE_TREE_BRANCH (check your repo: main or master)'
+        description: 'DEVICE_TREE_BRANCH (used for external device trees; this repo always uses the workflow ref)'
         required: true
         default: 'main'
       DEVICE_PATH:
@@ -122,7 +122,27 @@ jobs:
 
     - name: Clone device tree
       run: |
-        git clone ${{ github.event.inputs.DEVICE_TREE_URL }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
+        DEST="${DEVICE_PATH}"
+        mkdir -p "$DEST"
+        TREE_URL="${DEVICE_TREE_URL%.git}"
+        case "$TREE_URL" in
+          "https://github.com/${GITHUB_REPOSITORY}"|"git@github.com:${GITHUB_REPOSITORY}"|"ssh://git@github.com/${GITHUB_REPOSITORY}")
+            echo "Using device tree from workflow commit ${GITHUB_SHA}"
+            git -C "$GITHUB_WORKSPACE" archive "$GITHUB_SHA" | tar -x -C "$DEST"
+            ;;
+          *)
+            echo "Cloning external device tree branch ${DEVICE_TREE_BRANCH}"
+            git clone --depth=1 --branch "$DEVICE_TREE_BRANCH" "$DEVICE_TREE_URL" "$DEST"
+            ;;
+        esac
+        if ! python3 "$DEST/tools/repack_vendor_boot.py" --help | grep -q -- '--extract-recovery-from'; then
+          echo "Device tree repack_vendor_boot.py lacks --extract-recovery-from; choose a compatible branch." >&2
+          exit 1
+        fi
+      env:
+        DEVICE_TREE_URL: ${{ github.event.inputs.DEVICE_TREE_URL }}
+        DEVICE_TREE_BRANCH: ${{ github.event.inputs.DEVICE_TREE_BRANCH }}
+        DEVICE_PATH: ${{ github.event.inputs.DEVICE_PATH }}
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Clone common tree
