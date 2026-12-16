@@ -163,6 +163,9 @@ jobs:
           --out "$OUT/vendor_boot.img" \
           --partition-size 104857600 \
           --avbtool external/avb/avbtool.py
+        python3 "$DEV/tools/repack_vendor_boot.py" \
+          --extract-recovery-from "$OUT/vendor_boot.img" \
+          --out "$OUT/ramdisk-recovery.img"
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
 
     - name: Collect outputs
@@ -171,9 +174,9 @@ jobs:
         mkdir -p ../release
         # vendorboot target produces vendor_boot.img (note the underscore)
         cp "$OUT/vendor_boot.img" ../release/ || { echo "vendor_boot.img not found in $OUT"; ls -la "$OUT"; exit 1; }
-        # Optional extras: copied only if they exist
+        cp "$OUT/ramdisk-recovery.img" ../release/ || { echo "ramdisk-recovery.img not found in $OUT"; ls -la "$OUT"; exit 1; }
+        # Optional diagnostic outputs.
         cp "$OUT/vendor_boot_twrp_raw.img" ../release/ 2>/dev/null || true
-        cp "$OUT/ramdisk-recovery.img" ../release/ 2>/dev/null || true
         cp "$OUT/ramdisk.img" ../release/ 2>/dev/null || true
         ls -la ../release
       working-directory: ${{ steps.pwd.outputs.workspace-folder }}
@@ -190,5 +193,6 @@ jobs:
           Manifest: ${{ github.event.inputs.MANIFEST_BRANCH }}
           Device: ${{ github.event.inputs.DEVICE_NAME }}
           Target: ${{ github.event.inputs.BUILD_TARGET }}image (vendor_boot.img)
+          Recovery ramdisk: ramdisk-recovery.img (use patch_vendor_boot in TWRP)
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

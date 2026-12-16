@@ -153,5 +153,9 @@ TW_DEFAULT_BRIGHTNESS := 600
 TW_SUPPORT_INPUT_AIDL_HAPTICS := true
 
 # Debug build helpers (remove for release)
-TARGET_RECOVERY_DEVICE_MODULES += debuggerd
-RECOVERY_BINARY_SOURCE_FILES += $(TARGET_OUT_EXECUTABLES)/debuggerd
+TARGET_RECOVERY_DEVICE_MODULES += \
+    debuggerd \
+    vendor_boot_ramdisk_tool
+RECOVERY_BINARY_SOURCE_FILES += \
+    $(TARGET_OUT_EXECUTABLES)/debuggerd \
+    $(TARGET_OUT_EXECUTABLES)/vendor_boot_ramdisk_tool
