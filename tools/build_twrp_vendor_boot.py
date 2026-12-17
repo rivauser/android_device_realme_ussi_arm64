@@ -180,7 +180,7 @@ def ensure_dirs(ents, order, path):
             ents[d] = mk(0o040755); order.append(d)
 
 
-def put(ents, order, name, e):
+def _put(ents, order, name, e):
     ensure_dirs(ents, order, name)
     if name not in ents: order.append(name)
     ents[name] = e
@@ -222,6 +222,9 @@ def main():
         twrp = {}
         for b in rec: twrp.update(cpio_parse(decompress(b))[0])
     stock, order = cpio_parse(decompress(plat))
+    add, add_order = {}, []
+    def put(ents, order_, name, e):   # record everything we add/override in 'add'
+        _put(ents, order_, name, e); _put(add, add_order, name, e)
     print('stock entries:', len(stock), ' twrp entries:', len(twrp))
 
     if x.identity:
@@ -232,7 +235,7 @@ def main():
         assert tbin is not None and len(tbin.data) > 100000, 'TWRP recovery binary not found in build'
         put(stock, order, 'system/bin/twrp_recovery', mk(0o100755, tbin.data, stock.get('system/bin/recovery')))
         ref = stock['system/bin/recovery']
-        stock['system/bin/recovery'] = mk(0o100755, WRAPPER, ref)
+        put(stock, order, 'system/bin/recovery', mk(0o100755, WRAPPER, ref))
 
     nlib = 0
     for nm, e in sorted(twrp.items()):
@@ -261,15 +264,29 @@ def main():
             if miss:
                 print('WARNING: unresolved dependencies above will make recovery fail to start', file=sys.stderr)
 
-    cpio = cpio_write(stock, order)
-    comp = lz4_legacy_encode(cpio)
-    print('new ramdisk: cpio %d bytes, compressed %d bytes (stock %d)' % (len(cpio), len(comp), len(plat)))
-
-    entry = bytearray(table); struct.pack_into('<I', entry, 0, len(comp))
-    h = bytearray(header); struct.pack_into('<I', h, 24, len(comp))
+    # The stock platform fragment is kept BYTE-IDENTICAL (no re-encoding). TWRP's files go into a second,
+    # small fragment (type 2 = recovery) that is unpacked after it and only adds files / replaces
+    # system/bin/recovery with the wrapper.
+    frag_list = [(plat, 1, b'platform')]
+    if add:
+        rec_c = lz4_legacy_encode(cpio_write(add, add_order))
+        print('TWRP fragment: %d entries, compressed %d bytes; stock fragment kept as is (%d bytes)'
+              % (len(add), len(rec_c), len(plat)))
+        frag_list.append((rec_c, 2, b'recovery'))
+    body = b''.join(f for f, _, _ in frag_list)
+    tab = b''; off = 0
+    for f, typ, nm in frag_list:
+        if typ == 1:   # keep the stock table entry (name, board ids) as it was
+            tab += struct.pack('<III', len(f), off, 1) + table[12:108]
+        else:
+            tab += struct.pack('<III', len(f), off, typ) + nm.ljust(32, b'\0') + b'\0' * 64
+        off += len(f)
+    h = bytearray(header)
+    struct.pack_into('<I', h, 24, len(body))
+    struct.pack_into('<IIII', h, 2112, len(tab), len(frag_list), 108, len(bc))
     img = bytes(h).ljust(up(HDR), b'\0')
-    img += comp.ljust(up(len(comp)), b'\0') + dtb.ljust(up(len(dtb)), b'\0')
-    img += bytes(entry).ljust(up(len(entry)), b'\0') + bc.ljust(up(len(bc)), b'\0')
+    img += body.ljust(up(len(body)), b'\0') + dtb.ljust(up(len(dtb)), b'\0')
+    img += tab.ljust(up(len(tab)), b'\0') + bc.ljust(up(len(bc)), b'\0')
     assert len(img) < x.partition_size - PS, 'image does not fit the partition'
     open(x.out, 'wb').write(img)
     if x.avbtool and os.path.exists(x.avbtool):
