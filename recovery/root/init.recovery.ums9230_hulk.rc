@@ -1,0 +1,8 @@
+import /init.recovery.common.rc
+
+on init
+    symlink /dev/block/platform/soc/soc\:ap-apb/201d0000.sdio/by-name /dev/block/by-name
+
+on boot
+    start boot-hal-1-0
+    start health-hal-2-1
