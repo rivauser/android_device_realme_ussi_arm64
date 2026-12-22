@@ -9,10 +9,8 @@
 
 DEVICE_PATH := device/realme/ussi_arm64
 
-# For building with minimal manifest
 ALLOW_MISSING_DEPENDENCIES := true
 
-# A/B
 AB_OTA_UPDATER := true
 AB_OTA_PARTITIONS += \
     vbmeta_vendor \
@@ -67,6 +65,7 @@ BOARD_RAMDISK_OFFSET := 0x05400000
 BOARD_KERNEL_TAGS_OFFSET := 0x00000100
 BOARD_KERNEL_IMAGE_NAME := Image
 BOARD_RAMDISK_USE_LZ4 := true
+BOARD_RAMDISK_COMPRESS := lz4_legacy
 
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOTIMG_HEADER_VERSION)
 BOARD_MKBOOTIMG_ARGS += --ramdisk_offset $(BOARD_RAMDISK_OFFSET)
@@ -75,7 +74,6 @@ BOARD_MKBOOTIMG_ARGS += --tags_offset $(BOARD_KERNEL_TAGS_OFFSET)
 TARGET_KERNEL_CONFIG := ussi_arm64_defconfig
 TARGET_KERNEL_SOURCE := kernel/realme/ussi_arm64
 
-# Kernel - prebuilt
 TARGET_FORCE_PREBUILT_KERNEL := true
 ifeq ($(TARGET_FORCE_PREBUILT_KERNEL),true)
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/kernel
@@ -84,7 +82,7 @@ BOARD_MKBOOTIMG_ARGS += --dtb $(TARGET_PREBUILT_DTB)
 BOARD_INCLUDE_DTB_IN_BOOTIMG :=
 endif
 
-# Recovery in vendor_boot (NOT recovery-as-boot)
+# Recovery in vendor_boot
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
@@ -94,15 +92,6 @@ BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 0x06400000
 BOARD_FLASH_BLOCK_SIZE := 262144
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_HAS_LARGE_FILESYSTEM := true
-
-# File systems
-BOARD_SYSTEMIMAGE_PARTITION_TYPE := ext4
-BOARD_USERDATAIMAGE_FILE_SYSTEM_TYPE := f2fs
-BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := ext4
-TARGET_COPY_OUT_VENDOR := vendor
-TARGET_USERIMAGES_USE_EXT4 := true
-TARGET_USERIMAGES_USE_F2FS := true
-TARGET_USES_MKE2FS := true
 
 # Dynamic partitions
 BOARD_SUPER_PARTITION_SIZE := 8388608000
@@ -120,8 +109,8 @@ BOARD_SUPPRESS_SECURE_ERASE := true
 BOARD_AVB_ENABLE := true
 BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3
 
-# Hack: prevent anti rollback
-PLATFORM_SECURITY_PATCH := 2026-05-1
+# Security (match stock vendor A13)
+PLATFORM_SECURITY_PATCH := 2025-05-01
 VENDOR_SECURITY_PATCH := 2025-05-01
 PLATFORM_VERSION := 33
 
@@ -149,13 +138,9 @@ TW_BRIGHTNESS_PATH := "/sys/class/backlight/sprd_backlight/brightness"
 TW_MAX_BRIGHTNESS := 1023
 TW_DEFAULT_BRIGHTNESS := 600
 
-# Vibration (AIDL haptics)
+# Vibration
 TW_SUPPORT_INPUT_AIDL_HAPTICS := true
 
-# Debug build helpers (remove for release)
-TARGET_RECOVERY_DEVICE_MODULES += \
-    debuggerd \
-    vendor_boot_ramdisk_tool
-RECOVERY_BINARY_SOURCE_FILES += \
-    $(TARGET_OUT_EXECUTABLES)/debuggerd \
-    $(TARGET_OUT_EXECUTABLES)/vendor_boot_ramdisk_tool
+# Stock vendor_boot for reboot-to-system
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/prebuilt/vendor_boot_stock.img:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/twrp.d/vendor_boot_stock.img   
