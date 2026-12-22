@@ -20,8 +20,8 @@
 /ltefixnv1           emmc      /dev/block/by-name/l_fixnv1          flags=display=ltefixnv1;slotselect
 /ltefixnv2           emmc      /dev/block/by-name/l_fixnv2          flags=display=ltefixnv2;slotselect
 /ltedeltanv          emmc      /dev/block/by-name/l_deltanv         flags=display=ltedeltanv;slotselect
-/lteruntimenv1       emmc      /dev/block/by-name/l_runtimenv1      flags=display=lteruntimenv1
-/lteruntimenv2       emmc      /dev/block/by-name/l_runtimenv2      flags=display=lteruntimenv2
+/lteruntimenv1       emmc      /dev/block/by-name/l_runtimenv1
+/lteruntimenv2       emmc      /dev/block/by-name/l_runtimenv2
 /pmsys               emmc      /dev/block/by-name/pm_sys            flags=display=pmsys;slotselect
 
 # --- Boot / BCB ---
