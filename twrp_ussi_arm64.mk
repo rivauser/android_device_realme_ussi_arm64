@@ -20,5 +20,4 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
 
 BUILD_FINGERPRINT := realme/RMX3830/RE58BC:15/AP3A.240905.015.A2/T.R4T2.1749182888:user/release-keys
 
-PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/prebuilt/vendor_boot_stock.img:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/twrp.d/vendor_boot_stock.img   
+
